@@ -66,3 +66,8 @@ class BenchmarkTest(unittest.TestCase):
         self.assertEqual(evaluator("clip")[1:], ({"001": 100}, {"001": 100}))
         self.mask(self.pred, "clip/001/1.png", self.frame)
         self.assertEqual(evaluator("clip")[1:], ({"001": 0}, {"001": 0}))
+
+    def test_wrapped_root_with_equal_entry_counts(self):
+        self.mask(self.gt, "Annotations/clip/0.png", self.frame)
+        self.mask(self.pred, "clip/0.png", self.frame)
+        self.assertEqual(self.evaluate()[0], [100])

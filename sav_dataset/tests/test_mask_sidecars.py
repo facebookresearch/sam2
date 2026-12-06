@@ -1,0 +1,39 @@
+import tempfile
+import unittest
+from pathlib import Path
+import numpy as np
+from PIL import Image
+from sav_dataset.utils.sav_benchmark import benchmark
+
+
+class BenchmarkTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.gt = self.root / "gt"
+        self.pred = self.root / "pred"
+        self.frame = np.eye(8, dtype=np.uint8)
+
+    def mask(self, root, name, array):
+        filename = root / name
+        filename.parent.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(array).save(filename)
+
+    def pair(self, name):
+        for root in (self.gt, self.pred):
+            self.mask(root, name, self.frame)
+
+    def evaluate(self):
+        return benchmark(
+            [self.gt], [self.pred], num_processes=1,
+            verbose=False, skip_first_and_last=False,
+        )
+
+    def test_sidecars_in_mask_directories(self):
+        for name in ("davis/0.png", "sav/001/0.png"):
+            self.pair(name)
+            (self.gt / name).with_name("notes.txt").touch()
+        result = self.evaluate()
+        self.assertEqual(result[0], [100])
+        self.assertEqual(set(result[3][0]), {"sav", "davis"})

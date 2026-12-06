@@ -78,3 +78,11 @@ class BenchmarkTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "No matching videos"):
             benchmark([self.gt], [self.pred], strict=False, num_processes=1, verbose=False)
         self.assertFalse((self.pred / "results.csv").exists())
+
+    def test_quiet_mode_still_writes_results(self):
+        self.pair("clip/0.png")
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.evaluate()
+        self.assertEqual(output.getvalue(), "")
+        self.assertIn("Global score", (self.pred / "results.csv").read_text())

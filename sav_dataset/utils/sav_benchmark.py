@@ -495,7 +495,8 @@ def benchmark(
 
         # print to file
         result_path = path.join(mask_root, "results.csv")
-        print(f"Saving the results to {result_path}")
+        if verbose:
+            print(f"Saving the results to {result_path}")
         with open(result_path, "w") as f:
             f.write(out_string)
 

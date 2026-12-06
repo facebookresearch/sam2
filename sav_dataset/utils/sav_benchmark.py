@@ -52,6 +52,8 @@ class VideoEvaluator:
                 all_frames = all_frames[1:-1]
 
             evaluator = Evaluator(name=vid_name, obj_id=obj_id)
+            if is_sav_format and all_frames:
+                evaluator.objects_in_gt.add(1)
             for frame in all_frames:
                 gt_array, pred_array = self.get_gt_and_pred(
                     gt_path, pred_path, frame, is_sav_format

@@ -71,3 +71,10 @@ class BenchmarkTest(unittest.TestCase):
         self.mask(self.gt, "Annotations/clip/0.png", self.frame)
         self.mask(self.pred, "clip/0.png", self.frame)
         self.assertEqual(self.evaluate()[0], [100])
+
+    def test_disjoint_video_sets(self):
+        self.mask(self.gt, "one/0.png", self.frame)
+        self.mask(self.pred, "two/0.png", self.frame)
+        with self.assertRaisesRegex(ValueError, "No matching videos"):
+            benchmark([self.gt], [self.pred], strict=False, num_processes=1, verbose=False)
+        self.assertFalse((self.pred / "results.csv").exists())

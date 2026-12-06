@@ -408,6 +408,11 @@ def benchmark(
 
             videos = sorted(gt_videos)
 
+        if not videos:
+            pool.close()
+            pool.join()
+            raise ValueError(f"No matching videos between {gt_root} and {mask_root}")
+
         if verbose:
             print(
                 f"In dataset {gt_root}, we are evaluating on {len(videos)} videos: {videos}"

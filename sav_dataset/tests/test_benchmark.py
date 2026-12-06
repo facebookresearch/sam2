@@ -42,3 +42,11 @@ class BenchmarkTest(unittest.TestCase):
         np.testing.assert_array_equal(_seg2bmap(self.frame, 4, 4), expected)
         with self.assertRaises(ValueError):
             _seg2bmap(self.frame, 4, 6)
+
+    def test_sidecars_in_mask_directories(self):
+        for name in ("davis/0.png", "sav/001/0.png"):
+            self.pair(name)
+            (self.gt / name).with_name("notes.txt").touch()
+        result = self.evaluate()
+        self.assertEqual(result[0], [100])
+        self.assertEqual(set(result[3][0]), {"sav", "davis"})

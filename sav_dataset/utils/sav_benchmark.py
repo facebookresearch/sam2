@@ -110,21 +110,29 @@ class VideoEvaluator:
 
         vid_gt_path = path.join(self.gt_root, vid_name)
         vid_pred_path = path.join(self.pred_root, vid_name)
-        all_files_and_dirs = sorted(os.listdir(vid_gt_path))
+        def png_frames(directory):
+            return sorted(
+                entry.name for entry in os.scandir(directory)
+                if entry.is_file() and entry.name.lower().endswith(".png")
+            )
+
+        frames = png_frames(vid_gt_path)
+        objects = sorted(entry.name for entry in os.scandir(vid_gt_path) if entry.is_dir())
+        if frames and objects:
+            raise ValueError(f"Mixed frame and object layouts in {vid_gt_path}")
         to_evaluate = []
-        if all(name.endswith(".png") for name in all_files_and_dirs):
+        if not objects:
             # All files are png files, dataset structure similar to DAVIS
             is_sav_format = False
-            frames = all_files_and_dirs
             obj_dir = None
             to_evaluate.append((frames, obj_dir, vid_gt_path, vid_pred_path))
         else:
             # SA-V dataset structure, going one layer down into each subdirectory
             is_sav_format = True
-            for obj_dir in all_files_and_dirs:
+            for obj_dir in objects:
                 obj_gt_path = path.join(vid_gt_path, obj_dir)
                 obj_pred_path = path.join(vid_pred_path, obj_dir)
-                frames = sorted(os.listdir(obj_gt_path))
+                frames = png_frames(obj_gt_path)
                 to_evaluate.append((frames, obj_dir, obj_gt_path, obj_pred_path))
         return to_evaluate, is_sav_format
 

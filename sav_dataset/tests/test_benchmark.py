@@ -50,3 +50,9 @@ class BenchmarkTest(unittest.TestCase):
         result = self.evaluate()
         self.assertEqual(result[0], [100])
         self.assertEqual(set(result[3][0]), {"sav", "davis"})
+
+    def test_rgb_mask_reports_filename(self):
+        self.pair("clip/0.png")
+        self.mask(self.pred, "clip/0.png", np.stack([self.frame] * 3, axis=-1))
+        with self.assertRaisesRegex(ValueError, "clip/0.png"):
+            self.evaluate()

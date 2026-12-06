@@ -85,9 +85,11 @@ class VideoEvaluator:
 
         gt_array = np.array(Image.open(gt_mask_path))
         pred_array = np.array(Image.open(pred_mask_path))
-        assert (
-            gt_array.shape[-2:] == pred_array.shape[-2:]
-        ), f"shape mismatch: {gt_mask_path}, {pred_mask_path}"
+        if gt_array.ndim != 2 or pred_array.ndim != 2 or gt_array.shape != pred_array.shape:
+            raise ValueError(
+                f"Expected matching 2D label masks: {gt_mask_path} {gt_array.shape}, "
+                f"{pred_mask_path} {pred_array.shape}"
+            )
 
         if is_sav_format:
             assert len(np.unique(gt_array)) <= 2, (

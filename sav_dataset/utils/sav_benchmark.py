@@ -360,11 +360,16 @@ def benchmark(
         mask_videos = os.listdir(mask_root)
 
         # if the user passed the root directory instead of Annotations
-        if len(gt_videos) != len(mask_videos):
-            if "Annotations" in gt_videos:
-                if ".png" not in os.listdir(path.join(gt_root, "Annotations"))[0]:
-                    gt_root = path.join(gt_root, "Annotations")
-                    gt_videos = os.listdir(gt_root)
+        annotations = path.join(gt_root, "Annotations")
+        if (
+            "Annotations" not in mask_videos
+            and path.isdir(annotations)
+            and not set(gt_videos).intersection(
+                name for name in mask_videos if path.isdir(path.join(mask_root, name))
+            )
+        ):
+            gt_root = annotations
+            gt_videos = os.listdir(gt_root)
 
         # remove non-folder items
         gt_videos = list(filter(lambda x: path.isdir(path.join(gt_root, x)), gt_videos))

@@ -8,7 +8,6 @@
 # and  https://github.com/davisvideochallenge/davis2017-evaluation
 # with their licenses found in the LICENSE_VOS_BENCHMARK and LICENSE_DAVIS files
 # in the sav_dataset directory.
-import math
 import os
 import time
 from collections import defaultdict
@@ -178,12 +177,14 @@ def _seg2bmap(seg, width=None, height=None):
 
     h, w = seg.shape[:2]
 
+    if not (0 < width <= w and 0 < height <= h):
+        raise ValueError("Boundary dimensions must be positive and fit the input mask")
+
     ar1 = float(width) / float(height)
     ar2 = float(w) / float(h)
 
-    assert not (
-        width > w | height > h | abs(ar1 - ar2) > 0.01
-    ), "Cannot convert %dx%d seg to %dx%d bmap." % (w, h, width, height)
+    if abs(ar1 - ar2) > 0.01:
+        raise ValueError("Boundary dimensions must preserve the input aspect ratio")
 
     e = np.zeros_like(seg)
     s = np.zeros_like(seg)
@@ -201,13 +202,9 @@ def _seg2bmap(seg, width=None, height=None):
     if w == width and h == height:
         bmap = b
     else:
-        bmap = np.zeros((height, width))
-        for x in range(w):
-            for y in range(h):
-                if b[y, x]:
-                    j = 1 + math.floor((y - 1) + height / h)
-                    i = 1 + math.floor((x - 1) + width / h)
-                    bmap[j, i] = 1
+        bmap = np.zeros((height, width), dtype=bool)
+        y, x = np.nonzero(b)
+        bmap[y * height // h, x * width // w] = True
 
     return bmap
 

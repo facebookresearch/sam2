@@ -56,3 +56,13 @@ class BenchmarkTest(unittest.TestCase):
         self.mask(self.pred, "clip/0.png", np.stack([self.frame] * 3, axis=-1))
         with self.assertRaisesRegex(ValueError, "clip/0.png"):
             self.evaluate()
+
+    def test_occluded_object_between_endpoints(self):
+        for name in ("0.png", "1.png", "2.png"):
+            self.pair("clip/001/" + name)
+        for root in (self.gt, self.pred):
+            self.mask(root, "clip/001/1.png", np.zeros_like(self.frame))
+        evaluator = VideoEvaluator(self.gt, self.pred)
+        self.assertEqual(evaluator("clip")[1:], ({"001": 100}, {"001": 100}))
+        self.mask(self.pred, "clip/001/1.png", self.frame)
+        self.assertEqual(evaluator("clip")[1:], ({"001": 0}, {"001": 0}))

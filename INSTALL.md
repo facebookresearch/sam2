@@ -17,7 +17,30 @@ Note that you may skip building the SAM 2 CUDA extension during installation via
 # skip the SAM 2 CUDA extension
 SAM2_BUILD_CUDA=0 pip install -e ".[notebooks]"
 ```
-This would also skip the post-processing step at runtime (removing small holes and sprinkles in the output masks, which requires the CUDA extension), but shouldn't affect the results in most cases.
+Outside Apple Silicon, this skips the post-processing step at runtime (removing small holes and sprinkles in the output masks), but shouldn't affect the results in most cases.
+
+### Apple Silicon inference
+
+Use an arm64 Python 3.10 or newer environment on macOS 14 or later. The package selects
+PyTorch 2.14.1+ and matching TorchVision 0.29.1+ on Apple Silicon. The existing
+PyTorch requirements apply on other platforms.
+
+```bash
+pip install -e ".[notebooks]"
+```
+
+The library builders select MPS on an Apple Silicon Mac when available. Pass
+`device="mps"` to require it or `device="cpu"` to run on CPU. Use float32 for MPS
+inference. Video frames default to CPU storage on MPS, with
+`offload_video_to_cpu=False` available as an override. JPEG frame folders and MP4
+path or byte inputs are supported. The notebooks and demo extras install PyAV for
+MP4 decoding on Apple Silicon.
+
+The CUDA extension is disabled by default on macOS. On Apple Silicon,
+connected-component mask cleanup uses SciPy on the CPU and returns results to
+the input device. The image and video predictors use the original SAM 2
+checkpoints. This path covers inference. Use the existing CUDA setup for
+CUDA training and optimized video inference.
 
 ### Building the SAM 2 CUDA extension
 

@@ -74,8 +74,13 @@ def get_video_metadata(path: str) -> VideoMetadata:
             video_stream = cont.streams.video[0]
             assert video_stream.time_base is not None
 
-            # for rotation, see: https://github.com/PyAV-Org/PyAV/pull/1249
-            rotation_deg = video_stream.side_data.get("DISPLAYMATRIX", 0)
+            # Newer PyAV exposes the display matrix on decoded video frames.
+            stream_side_data = getattr(video_stream, "side_data", None)
+            if stream_side_data is not None:
+                rotation_deg = stream_side_data.get("DISPLAYMATRIX", 0)
+            else:
+                first_frame = next(cont.decode(video_stream), None)
+                rotation_deg = getattr(first_frame, "rotation", 0)
             num_video_frames = video_stream.frames
             video_start_time = float(video_stream.start_time * video_stream.time_base)
             width, height = video_stream.width, video_stream.height

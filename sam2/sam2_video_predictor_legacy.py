@@ -44,12 +44,14 @@ class SAM2VideoPredictor(SAM2Base):
     def init_state(
         self,
         video_path,
-        offload_video_to_cpu=False,
+        offload_video_to_cpu=None,
         offload_state_to_cpu=False,
         async_loading_frames=False,
     ):
-        """Initialize an inference state."""
-        compute_device = self.device  # device of the model
+        """Initialize a state, storing video frames on CPU by default on MPS."""
+        compute_device = self.device
+        if offload_video_to_cpu is None:
+            offload_video_to_cpu = compute_device.type == "mps"
         images, video_height, video_width = load_video_frames(
             video_path=video_path,
             image_size=self.image_size,

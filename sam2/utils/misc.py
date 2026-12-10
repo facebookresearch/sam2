@@ -6,12 +6,15 @@
 
 import os
 import warnings
+from io import BytesIO
 from threading import Thread
 
 import numpy as np
 import torch
 from PIL import Image
 from tqdm import tqdm
+
+from sam2.utils.device import IS_APPLE_SILICON
 
 
 def get_sdpa_settings():
@@ -58,9 +61,26 @@ def get_connected_components(mask):
     - counts: A tensor of shape (N, 1, H, W) containing the area of the connected
               components for foreground pixels and 0 for background pixels.
     """
-    from sam2 import _C
+    if not IS_APPLE_SILICON or mask.is_cuda:
+        from sam2 import _C
 
-    return _C.get_connected_componnets(mask.to(torch.uint8).contiguous())
+        return _C.get_connected_componnets(mask.to(torch.uint8).contiguous())
+
+    from scipy import ndimage
+
+    if mask.ndim != 4 or mask.shape[1] != 1:
+        raise ValueError("mask must have shape (N, 1, H, W)")
+    masks = mask.to(device="cpu", dtype=torch.uint8).numpy()
+    labels = np.zeros(masks.shape, dtype=np.int32)
+    areas = np.zeros_like(labels)
+    for binary_mask, label_map, area_map in zip(masks[:, 0], labels[:, 0], areas[:, 0]):
+        ndimage.label(binary_mask, structure=np.ones((3, 3)), output=label_map)
+        sizes = np.bincount(label_map.ravel(), minlength=1)
+        sizes[0] = 0
+        area_map[:] = sizes[label_map]
+    return torch.from_numpy(labels).to(mask.device), torch.from_numpy(areas).to(
+        mask.device
+    )
 
 
 def mask_to_box(masks: torch.Tensor):
@@ -157,7 +177,8 @@ class AsyncVideoFrameLoader:
         )
         self.video_height = video_height
         self.video_width = video_width
-        # normalize by mean and std
+        # Match the eager loader's float32 buffer before normalization or transfer.
+        img = img.float()
         img -= self.img_mean
         img /= self.img_std
         if not self.offload_video_to_cpu:
@@ -286,17 +307,34 @@ def load_video_frames_from_video_file(
     compute_device=torch.device("cuda"),
 ):
     """Load the video frames from a video file."""
-    import decord
-
     img_mean = torch.tensor(img_mean, dtype=torch.float32)[:, None, None]
     img_std = torch.tensor(img_std, dtype=torch.float32)[:, None, None]
-    # Get the original video height and width
-    decord.bridge.set_bridge("torch")
-    video_height, video_width, _ = decord.VideoReader(video_path).next().shape
-    # Iterate over all frames in the video
-    images = []
-    for frame in decord.VideoReader(video_path, width=image_size, height=image_size):
-        images.append(frame.permute(2, 0, 1))
+    if IS_APPLE_SILICON:
+        import av
+
+        source = BytesIO(video_path) if isinstance(video_path, bytes) else video_path
+        images = []
+        with av.open(source) as container:
+            for frame in container.decode(video=0):
+                if not images:
+                    video_height, video_width = frame.height, frame.width
+                rgb = frame.reformat(
+                    width=image_size, height=image_size, format="rgb24"
+                )
+                images.append(torch.from_numpy(rgb.to_ndarray()).permute(2, 0, 1))
+        if not images:
+            raise RuntimeError("No video frames found in the input")
+    else:
+        import decord
+
+        decord.bridge.set_bridge("torch")
+        video_height, video_width, _ = decord.VideoReader(video_path).next().shape
+        images = [
+            frame.permute(2, 0, 1)
+            for frame in decord.VideoReader(
+                video_path, width=image_size, height=image_size
+            )
+        ]
 
     images = torch.stack(images, dim=0).float() / 255.0
     if not offload_video_to_cpu:

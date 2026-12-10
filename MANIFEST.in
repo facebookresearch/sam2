@@ -5,3 +5,4 @@
 # LICENSE file in the root directory of this source tree.
 
 recursive-include sam2 *.yaml #include all config files
+include sam2/csrc/connected_components.cu

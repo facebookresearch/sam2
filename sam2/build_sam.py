@@ -13,6 +13,7 @@ from hydra.utils import instantiate
 from omegaconf import OmegaConf
 
 import sam2
+from sam2.utils.device import get_inference_device
 
 # Check if the user is running Python from the parent directory of the sam2 repo
 # (i.e. the directory where this repo is cloned into) -- this is not supported since
@@ -71,7 +72,7 @@ HF_MODEL_ID_TO_FILENAMES = {
 def build_sam2(
     config_file,
     ckpt_path=None,
-    device="cuda",
+    device=None,
     mode="eval",
     hydra_overrides_extra=[],
     apply_postprocessing=True,
@@ -91,7 +92,7 @@ def build_sam2(
     OmegaConf.resolve(cfg)
     model = instantiate(cfg.model, _recursive_=True)
     _load_checkpoint(model, ckpt_path)
-    model = model.to(device)
+    model = model.to(get_inference_device(device))
     if mode == "eval":
         model.eval()
     return model
@@ -100,7 +101,7 @@ def build_sam2(
 def build_sam2_video_predictor(
     config_file,
     ckpt_path=None,
-    device="cuda",
+    device=None,
     mode="eval",
     hydra_overrides_extra=[],
     apply_postprocessing=True,
@@ -135,7 +136,7 @@ def build_sam2_video_predictor(
     OmegaConf.resolve(cfg)
     model = instantiate(cfg.model, _recursive_=True)
     _load_checkpoint(model, ckpt_path)
-    model = model.to(device)
+    model = model.to(get_inference_device(device))
     if mode == "eval":
         model.eval()
     return model

@@ -1,6 +1,7 @@
 [build-system]
 requires = [
     "setuptools>=61.0",  
-    "torch>=2.5.1",
+    "torch>=2.5.1; sys_platform != 'darwin' or platform_machine != 'arm64'",
+    "torch>=2.14.1; sys_platform == 'darwin' and platform_machine == 'arm64'",
     ]
 build-backend = "setuptools.build_meta"

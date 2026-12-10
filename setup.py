@@ -4,6 +4,7 @@
 # This source code is licensed under the license found in the
 # LICENSE file in the root directory of this source tree.
 import os
+import sys
 
 from setuptools import find_packages, setup
 
@@ -20,10 +21,17 @@ LICENSE = "Apache 2.0"
 with open("README.md", "r", encoding="utf-8") as f:
     LONG_DESCRIPTION = f.read()
 
+# Keep the existing PyTorch baseline outside native Apple Silicon environments.
+APPLE_SILICON = "sys_platform == 'darwin' and platform_machine == 'arm64'"
+OTHER_PLATFORMS = "sys_platform != 'darwin' or platform_machine != 'arm64'"
+
 # Required dependencies
 REQUIRED_PACKAGES = [
-    "torch>=2.5.1",
-    "torchvision>=0.20.1",
+    f"torch>=2.5.1; {OTHER_PLATFORMS}",
+    f"torchvision>=0.20.1; {OTHER_PLATFORMS}",
+    f"torch>=2.14.1; {APPLE_SILICON}",
+    f"torchvision>=0.29.1; {APPLE_SILICON}",
+    f"scipy>=1.10.0; {APPLE_SILICON}",
     "numpy>=1.24.4",
     "tqdm>=4.66.1",
     "hydra-core>=1.3.2",
@@ -36,14 +44,16 @@ EXTRA_PACKAGES = {
         "matplotlib>=3.9.1",
         "jupyter>=1.0.0",
         "opencv-python>=4.7.0",
-        "eva-decord>=0.6.1",
+        f"eva-decord>=0.6.1; {OTHER_PLATFORMS}",
+        f"av>=15.0.0; {APPLE_SILICON}",
     ],
     "interactive-demo": [
         "Flask>=3.0.3",
         "Flask-Cors>=5.0.0",
-        "av>=13.0.0",
+        f"av>=13.0.0; {OTHER_PLATFORMS}",
+        f"av>=15.0.0; {APPLE_SILICON}",
         "dataclasses-json>=0.6.7",
-        "eva-decord>=0.6.1",
+        f"eva-decord>=0.6.1; {OTHER_PLATFORMS}",
         "gunicorn>=23.0.0",
         "imagesize>=1.4.1",
         "pycocotools>=2.0.8",
@@ -64,9 +74,10 @@ EXTRA_PACKAGES = {
     ],
 }
 
-# By default, we also build the SAM 2 CUDA extension.
-# You may turn off CUDA build with `export SAM2_BUILD_CUDA=0`.
-BUILD_CUDA = os.getenv("SAM2_BUILD_CUDA", "1") == "1"
+# Skip the CUDA extension by default on macOS. Honor explicit overrides.
+BUILD_CUDA = (
+    os.getenv("SAM2_BUILD_CUDA", "0" if sys.platform == "darwin" else "1") == "1"
+)
 # By default, we allow SAM 2 installation to proceed even with build errors.
 # You may force stopping on errors with `export SAM2_BUILD_ALLOW_ERRORS=0`.
 BUILD_ALLOW_ERRORS = os.getenv("SAM2_BUILD_ALLOW_ERRORS", "1") == "1"
@@ -111,46 +122,48 @@ def get_extensions():
     return ext_modules
 
 
-try:
-    from torch.utils.cpp_extension import BuildExtension
+cmdclass = {}
+if BUILD_CUDA:
+    try:
+        from torch.utils.cpp_extension import BuildExtension
 
-    class BuildExtensionIgnoreErrors(BuildExtension):
+        class BuildExtensionIgnoreErrors(BuildExtension):
 
-        def finalize_options(self):
-            try:
-                super().finalize_options()
-            except Exception as e:
-                print(CUDA_ERROR_MSG.format(e))
-                self.extensions = []
+            def finalize_options(self):
+                try:
+                    super().finalize_options()
+                except Exception as e:
+                    print(CUDA_ERROR_MSG.format(e))
+                    self.extensions = []
 
-        def build_extensions(self):
-            try:
-                super().build_extensions()
-            except Exception as e:
-                print(CUDA_ERROR_MSG.format(e))
-                self.extensions = []
+            def build_extensions(self):
+                try:
+                    super().build_extensions()
+                except Exception as e:
+                    print(CUDA_ERROR_MSG.format(e))
+                    self.extensions = []
 
-        def get_ext_filename(self, ext_name):
-            try:
-                return super().get_ext_filename(ext_name)
-            except Exception as e:
-                print(CUDA_ERROR_MSG.format(e))
-                self.extensions = []
-                return "_C.so"
+            def get_ext_filename(self, ext_name):
+                try:
+                    return super().get_ext_filename(ext_name)
+                except Exception as e:
+                    print(CUDA_ERROR_MSG.format(e))
+                    self.extensions = []
+                    return "_C.so"
 
-    cmdclass = {
-        "build_ext": (
-            BuildExtensionIgnoreErrors.with_options(no_python_abi_suffix=True)
-            if BUILD_ALLOW_ERRORS
-            else BuildExtension.with_options(no_python_abi_suffix=True)
-        )
-    }
-except Exception as e:
-    cmdclass = {}
-    if BUILD_ALLOW_ERRORS:
-        print(CUDA_ERROR_MSG.format(e))
-    else:
-        raise e
+        cmdclass = {
+            "build_ext": (
+                BuildExtensionIgnoreErrors.with_options(no_python_abi_suffix=True)
+                if BUILD_ALLOW_ERRORS
+                else BuildExtension.with_options(no_python_abi_suffix=True)
+            )
+        }
+    except Exception as e:
+        cmdclass = {}
+        if BUILD_ALLOW_ERRORS:
+            print(CUDA_ERROR_MSG.format(e))
+        else:
+            raise e
 
 
 # Setup configuration

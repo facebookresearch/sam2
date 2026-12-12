@@ -21,6 +21,7 @@ from sam2.utils.amg import (
     build_all_layer_point_grids,
     calculate_stability_score,
     coco_encode_rle,
+    crop_masks_to_rle,
     generate_crop_boxes,
     is_box_near_crop_edge,
     mask_to_rle_pytorch,
@@ -28,7 +29,6 @@ from sam2.utils.amg import (
     remove_small_regions,
     rle_to_mask,
     uncrop_boxes_xyxy,
-    uncrop_masks,
     uncrop_points,
 )
 
@@ -377,8 +377,7 @@ class SAM2AutomaticMaskGenerator:
             data.filter(keep_mask)
 
         # Compress to RLE
-        data["masks"] = uncrop_masks(data["masks"], crop_box, orig_h, orig_w)
-        data["rles"] = mask_to_rle_pytorch(data["masks"])
+        data["rles"] = crop_masks_to_rle(data["masks"], crop_box, orig_h, orig_w)
         del data["masks"]
 
         return data

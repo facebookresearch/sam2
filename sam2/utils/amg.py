@@ -137,6 +137,46 @@ def mask_to_rle_pytorch(tensor: torch.Tensor) -> List[Dict[str, Any]]:
     return out
 
 
+def crop_masks_to_rle(
+    masks: torch.Tensor, crop_box: List[int], orig_h: int, orig_w: int
+) -> List[Dict[str, Any]]:
+    """Encode cropped masks in full-image coordinates without a full-image canvas."""
+    x0, y0, x1, y1 = crop_box
+    if x0 == 0 and y0 == 0 and x1 == orig_w and y1 == orig_h:
+        return mask_to_rle_pytorch(masks)
+
+    batch = masks.shape[0]
+    if not batch:
+        return []
+    # COCO scans each column top-to-bottom. A shorter crop has at least
+    # one background pixel between consecutive columns in the full image.
+    columns = masks.transpose(1, 2)
+    if masks.shape[1] == orig_h:
+        # Adjacent full-height columns can share a foreground run.
+        padded = torch.nn.functional.pad(columns.flatten(1), (1, 1), value=0)
+        ids, offsets = (padded[:, 1:] ^ padded[:, :-1]).nonzero(as_tuple=True)
+        edges = x0 * orig_h + offsets
+    else:
+        padded = torch.nn.functional.pad(columns, (1, 1), value=0)
+        ids, x, y = (padded[:, :, 1:] ^ padded[:, :, :-1]).nonzero(as_tuple=True)
+        edges = (x + x0) * orig_h + y + y0
+
+    # nonzero emits lexicographic indices. Transfer the transitions once.
+    ids, edges = torch.stack((ids, edges)).cpu().numpy()
+    bounds = np.searchsorted(ids, np.arange(batch + 1))
+    area = orig_h * orig_w
+    out = []
+    for start, end in zip(bounds[:-1], bounds[1:]):
+        runs = edges[start:end]
+        counts = np.diff(runs, prepend=0).tolist()
+        if not counts:
+            counts = [area]
+        elif runs[-1] < area:
+            counts.append(area - int(runs[-1]))
+        out.append({"size": [orig_h, orig_w], "counts": counts})
+    return out
+
+
 def rle_to_mask(rle: Dict[str, Any]) -> np.ndarray:
     """Compute a binary mask from an uncompressed RLE."""
     h, w = rle["size"]
